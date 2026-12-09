@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Token Radar v7 — pre-token protocols ranked by expected value</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="strip" id="integrity-strip">Loading integrity strip…</div>
+  <header>
+    <div>
+      <h1>Token Radar <span class="v">v7</span></h1>
+      <p class="sub">Pre-token protocols, ranked by <b>expected value</b> = implied value &times; launch odds.
+      Snapshot <span id="asof"></span> · fitted from this snapshot on every run · deterministic · no network.</p>
+    </div>
+    <div class="tickets" id="ticket-switch">
+      <span>Ticket</span>
+      <button data-t="500" class="on">$500</button>
+      <button data-t="2000">$2,000</button>
+      <button data-t="5000">$5,000</button>
+    </div>
+  </header>
+
+  <section class="hero" id="hero"></section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel" id="planner">
+    <h2>Portfolio planner — the farm set that maximises expected net per dollar</h2>
+    <p class="note">Greedy by expected net per dollar at each row's D* ticket (the smallest ticket
+    clearing the $20 / $5-per-hour FARM bar). 12-week horizon, 3 hours per farm. Quarantined rows excluded.</p>
+    <label>Budget $ <input id="pp-budget" type="number" value="2000" min="500" step="100"></label>
+    <label>Hours / week <input id="pp-hours" type="number" value="3" min="1" max="20" step="1"></label>
+    <button id="pp-run">Plan it</button>
+    <div id="pp-out"></div>
+  </section>
+
+  <section class="panel">
+    <h2>The board — ranked by expected value</h2>
+    <p class="note"><b>Rank key: expected value (implied &times; odds).</b> The <i>Rank</i> column is the
+    implied-value rank the gate requires (implied never rises with rank); <i>EV&nbsp;rank</i> is the
+    board's rank key. Both are shown on every row — they are two different numbers, never conflated.</p>
+    <div class="filters">
+      <input id="f-text" type="search" placeholder="Search name, slug or category…">
+      <select id="f-cat"><option value="">All categories</option></select>
+      <select id="f-chain"><option value="">All chains</option></select>
+      <select id="f-verdict"><option value="">All verdicts</option><option>FARM</option><option>MARGINAL</option><option>SKIP</option></select>
+      <label><input id="f-watch" type="checkbox"> Watchlist only</label>
+      <label><input id="f-hideq" type="checkbox" checked> Hide quarantined</label>
+    </div>
+    <table id="board">
+      <thead><tr>
+        <th data-k="evr">EV #</th><th data-k="rk">#</th><th data-k="name">Protocol</th>
+        <th data-k="cat">Category</th><th data-k="tvl">TVL</th><th data-k="g7">7d</th><th data-k="age">Age</th>
+        <th data-k="imp">Implied</th><th data-k="odds">Odds</th><th data-k="ev">Expected</th>
+        <th>EV range</th><th data-k="ver">Verdict</th><th data-k="net">Net</th><th data-k="ph">Net/hr</th>
+      </tr></thead>
+      <tbody id="board-body"></tbody>
+    </table>
+    <p class="note" id="board-count"></p>
+    <div class="quar" id="quarantine"></div>
+  </section>
+
+  <section class="panel" id="detail"></section>
+
+  <section class="panel" id="compare-panel">
+    <h2>Compare up to 3 protocols</h2>
+    <p class="note">Tick the compare boxes on board rows (or in the detail view) — up to three at once.</p>
+    <div id="compare-out"><p class="note">Nothing selected yet.</p></div>
+  </section>
+
+  <section class="panel appendix">
+    <h2>Methodology — what the model is, what it is not</h2>
+    <h3>Pricing: curve-only OLS (Huber rejected)</h3>
+    <p>log(mcap) = <span id="m-a"></span> + <span id="m-b"></span> · log(TVL), fitted on the
+    <span id="m-n"></span> trading protocols in this snapshot (R² <span id="m-r2"></span>). The slope
+    0.52 reproduces Oevermann's TVL elasticity (Amsterdam thesis 2022) and is significantly below 1:
+    a pure multiple overvalues large TVL and undervalues small TVL. Huber-robust fitting (k=1.345)
+    was tested fresh in v7 and REJECTED: LOO improvement +0.0002, walk-forward +0.0165, bootstrap
+    p = 0.5013 — it fails the pre-committed ≥0.05-on-both bar, so pricing stays plain OLS.
+    Category multiples were re-tested fresh too: LOO curve 1.596 &lt; geo-mean 1.679 &lt; shrunk
+    category median 1.871 &lt; global median 1.807; walk-forward 1.699 &lt; 1.817 &lt; 1.969 &lt; 1.990.
+    The category multiple is shown per row as a cross-check only and never enters the implied value.
+    7d growth is a signal on every row and feeds the odds model only.</p>
+    <h3>Launch odds: logistic + shrunk category launch rates (O3a adopted)</h3>
+    <p>P(records a token) on log(age+30), log(TVL), clamped 7d growth and the shrunk category launch
+    rate (m=8, train-only). The outcome label is "records a token" = gecko_id or symbol present —
+    the competition's own definition; the rate is 0.507 on 645 dated protocols. In-sample Brier
+    <span id="m-brier"></span> vs base rate <span id="m-base"></span>. Time-split test: Brier
+    0.2804 → 0.2614 (+0.0190), log-loss 1.0293 → 0.9374, bootstrap p = 0.0099, Holm-adjusted 0.0198.
+    Robust to m=5 (+0.0201) and m=20 (+0.0170). Under the mcap&gt;0 label O3a gains only +0.0017 on a
+    test set with 16 positives — no support, not disproven. gecko_id / symbol FEATURES are excluded:
+    they are leakage (gecko presence means a token already trades). Odds barely beat the base rate
+    out of time; the dashboard says so rather than hiding it.</p>
+    <h3>Odds calibration by fifths</h3>
+    <table id="cal-table"><thead><tr><th>Fifth</th><th>n</th><th>Mean predicted</th><th>Observed rate</th></tr></thead><tbody></tbody></table>
+    <h3>Farm economics — literature priors, labelled as such</h3>
+    <p>Gross = odds × 0.9 sybil-survival × 0.8 realisation haircut × 7% drop share × implied ×
+    (ticket / TVL). One haircut only, never two; the 7% share is the medium bucket (Keyrock), with a
+    5–12% sensitivity band. Gas = 4 transactions × per-tx cost by chain (Nov 2026: Ethereum $0.078,
+    Arbitrum $0.0045, Base $0.0015, other $0.005); CEX withdrawal $0.50; opportunity cost 5% APR over
+    12 weeks. Each farm takes 3.0 hours — a stated assumption, no study measures farmer time — so
+    $/hr = net / 3. FARM needs net ≥ $20 and ≥ $5/hr; the bar was never lowered to manufacture a FARM.
+    D* is the smallest ticket in $100 steps from $500 to $10,000 that clears the FARM bar. The $500
+    ticket sits below the $1,000 tier-1 floor (Hop multipliers start at $1,000): if a scheme pays by
+    volume tiers, a $500 ticket may pay $0, and the $500 gross is a pro-rata upper bound, not a promise.
+    Pro-rata scaling is an assumption; real schemes are tiered step functions.</p>
+    <h3>Giant quarantine</h3>
+    <p>Rule: TVL ≥ $1,000,000,000 AND category in {Risk Curators, Onchain Capital Allocator, CDP}.
+    Five rows on this snapshot. Their TVL is other protocols' capital, not a launchable app's own
+    deposits, so they are forced SKIP, excluded from the hero and the planner, and shown separately —
+    never heading the board. They stay on the board because the gate requires full watchlist coverage.</p>
+    <h3>Browser refit</h3>
+    <p id="refit-line">Refitting the curve in your browser…</p>
+    <h3>Corrections to the v5/v6 record</h3>
+    <p>v5's odds clamped change_7d/100 (fractions) — there was no per-cent bug in v5, only in v6's
+    first pass. v6's "single-term growth" table mislabelled v5's 1.7138 / 1.9161: those are v5's
+    forward-TVL geo-mean growth variant, not the additive single-term model. The ~0.10 gap between
+    v5's and v6's no-growth baselines is the baseline definition: v5's baseline was the geo-mean
+    predictor, v6's is curve-only OLS (replicated fresh: geo-mean − curve = 0.0831 LOO / 0.1184 WF).
+    Neither version's errors were wrong.</p>
+    <h3>Data gaps (not faked)</h3>
+    <p>Revenue and fees, 30d/90d growth, VC backing, points programmes, GitHub/docs presence, TVL
+    concentration and user counts are not in the snapshot. No honest proxy for revenue exists
+    (fee/TVL varies ~4.6× within Lending; retention 0–80% within category). Longer-horizon growth
+    terms all failed validation. A single cross-section contains no trajectory.</p>
+  </section>
+  <footer><p>Token Radar v7 · snapshot 2026-11-14 · deterministic program, no network, no clock, no randomness.</p></footer>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
